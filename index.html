@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -18,27 +18,97 @@
 
   <header>
     <div class="brand">
+      <button id="btn-menu" class="burger" aria-label="Open menu" aria-controls="side-menu" aria-expanded="false" data-i18n-aria="menu.open">
+        <span></span><span></span><span></span>
+      </button>
       <div id="status-dot" class="status-dot"></div>
       Padel Score
     </div>
     <div class="header-actions">
-      <button id="btn-sound" class="pill" aria-label="Suoni attivi">🔊</button>
-      <button id="btn-mode" class="pill gold">Punto de Oro</button>
-      <button id="btn-reset" class="pill">Reset</button>
+      <button id="btn-undo" class="pill" disabled data-i18n="header.undo">↩ Undo</button>
+      <button id="btn-reset" class="pill" data-i18n="header.reset">Reset</button>
     </div>
   </header>
 
-  <div id="band-banner">
-    <span>Usa i tasti musica del tuo dispositivo Bluetooth per segnare i punti</span>
-    <button id="btn-connect">🎧 Attiva controllo</button>
+  <!-- Menu laterale -->
+  <div id="menu-backdrop" class="menu-backdrop"></div>
+  <nav id="side-menu" class="side-menu" aria-hidden="true">
+    <div class="side-menu-header">
+      <span>Padel Score</span>
+      <button class="icon-btn" data-close-menu aria-label="Close" data-i18n-aria="common.close">✕</button>
+    </div>
+    <button class="side-menu-item" data-open-modal="modal-info"><span>ℹ️</span> <em data-i18n="menu.info">Info</em></button>
+    <button class="side-menu-item" data-open-modal="modal-history"><span>📋</span> <em data-i18n="menu.history">History</em></button>
+    <button class="side-menu-item" data-open-modal="modal-settings"><span>⚙️</span> <em data-i18n="menu.settings">Settings</em></button>
+  </nav>
+
+  <!-- Modale Info -->
+  <div id="modal-info" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-info-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-info-title" data-i18n="info.title">Info</h2>
+        <button class="icon-btn" data-close-modal aria-label="Close" data-i18n-aria="common.close">✕</button>
+      </div>
+      <p class="modal-text" data-i18n="info.description">Padel scoreboard you can control from Bluetooth devices.</p>
+      <div class="info-row">
+        <span data-i18n="info.version">Installed version</span>
+        <strong id="app-version">-</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale History -->
+  <div id="modal-history" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-history-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-history-title" data-i18n="history.title">History</h2>
+        <button class="icon-btn" data-close-modal aria-label="Close" data-i18n-aria="common.close">✕</button>
+      </div>
+      <ul id="history-list" class="history-list"></ul>
+    </div>
+  </div>
+
+  <!-- Modale Settings -->
+  <div id="modal-settings" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-settings-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-settings-title" data-i18n="settings.title">Settings</h2>
+        <button class="icon-btn" data-close-modal aria-label="Close" data-i18n-aria="common.close">✕</button>
+      </div>
+      <label class="setting-row">
+        <span data-i18n="settings.sound">Sounds</span>
+        <input id="setting-sound" type="checkbox" class="switch" />
+      </label>
+      <div class="setting-row setting-row-column">
+        <span data-i18n="settings.mode">Scoring mode</span>
+        <div class="segmented" role="radiogroup">
+          <label><input type="radio" name="setting-mode" value="golden" /><span data-i18n="mode.golden">Golden Point</span></label>
+          <label><input type="radio" name="setting-mode" value="advantage" /><span data-i18n="mode.advantage">Advantage (AD)</span></label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="band-banner" role="dialog" aria-modal="true" aria-labelledby="band-modal-title">
+    <div class="band-modal">
+      <div class="band-modal-icon">🎧</div>
+      <h2 id="band-modal-title" data-i18n="band.title">Enable control</h2>
+      <p data-i18n="band.text">To start you need to enable media control: you'll score points with the music buttons on your Bluetooth device.</p>
+      <ul class="band-modal-keys">
+        <li><span>⏮</span> <em data-i18n="band.keyPointA">Point Team A</em></li>
+        <li><span>⏭</span> <em data-i18n="band.keyPointB">Point Team B</em></li>
+        <li><span>⏯</span> <em data-i18n="band.keyUndo">Undo</em></li>
+      </ul>
+      <button id="btn-connect" data-i18n="band.button">Enable control</button>
+    </div>
   </div>
 
   <div id="update-banner" role="alert">
-    <span>Nuova versione disponibile</span>
-    <button id="btn-update">Aggiorna</button>
+    <span data-i18n="update.text">New version available</span>
+    <button id="btn-update" data-i18n="update.button">Update</button>
   </div>
 
-  <div id="toast">Punto Squadra A</div>
+  <div id="toast"></div>
 
   <main>
     <!-- Squadra A -->
@@ -51,7 +121,7 @@
         <div id="points-a" class="points-display">0</div>
       </div>
       <div class="games-box">
-        <div class="games-label">Games</div>
+        <div class="games-label" data-i18n="score.games">Games</div>
         <div id="games-a" class="games-value">0</div>
       </div>
     </div>
@@ -66,19 +136,12 @@
         <div id="points-b" class="points-display">0</div>
       </div>
       <div class="games-box">
-        <div class="games-label">Games</div>
+        <div class="games-label" data-i18n="score.games">Games</div>
         <div id="games-b" class="games-value">0</div>
       </div>
     </div>
   </main>
 
-  <footer>
-    <div class="set-history" id="set-history">
-      <span>Set precedenti: -</span>
-    </div>
-    <span id="app-version" class="app-version"></span>
-    <button id="btn-undo" class="btn-undo" disabled>↩ Annulla</button>
-  </footer>
 
   <script src="app.js"></script>
 </body>

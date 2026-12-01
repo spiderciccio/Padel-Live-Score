@@ -3,13 +3,15 @@
 // background, quindi le modifiche arrivano al caricamento successivo.
 // Cambiare CACHE_VERSION ad ogni rilascio: il browser rileva il nuovo sw.js,
 // lo installa e l'app mostra il banner "Aggiorna" (vedi app.js).
-const CACHE_VERSION = 'padel-score-2026-11-27-v1.0';
+const CACHE_VERSION = '2026-12-01-v1.0';
 const APP_SHELL = [
   './',
   './index.html',
   './style.css',
   './app.js',
   './manifest.webmanifest',
+  './i18n/en.json',
+  './i18n/it.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'
@@ -49,7 +51,9 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.open(CACHE_VERSION).then(async (cache) => {
       const cached = await cache.match(request, { ignoreSearch: true });
-      const network = fetch(request)
+      // cache: 'no-cache' = rivalida sempre col server, così non rimettiamo in
+      // cache una copia vecchia presa dalla cache HTTP del browser
+      const network = fetch(request, { cache: 'no-cache' })
         .then((res) => {
           if (res.ok) cache.put(request, res.clone());
           return res;

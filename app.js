@@ -8,7 +8,7 @@ const DEFAULT_STATE = {
   setsB: 0,
   completedSets: [],
   isTieBreak: false,
-  goldenPoint: true
+  goldenPoint: false
 };
 
 let state = structuredClone(DEFAULT_STATE);
@@ -21,10 +21,66 @@ try { soundOn = localStorage.getItem('padel-sound') !== 'off'; } catch (e) {}
 
 const POINT_LABELS = ['0', '15', '30', '40', 'AD'];
 
+// --- TRADUZIONI (i18n/<lingua>.json) ---
+// Lingua scelta dal browser; se non supportata si usa l'inglese.
+const SUPPORTED_LANGS = ['en', 'it'];
+const DEFAULT_LANG = 'en';
+let translations = {};
+
+function detectLang() {
+  const prefs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+  for (const pref of prefs) {
+    const code = String(pref).toLowerCase().split('-')[0];
+    if (SUPPORTED_LANGS.includes(code)) return code;
+  }
+  return DEFAULT_LANG;
+}
+
+async function fetchTranslations(lang) {
+  const res = await fetch(`i18n/${lang}.json`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function loadTranslations() {
+  const lang = detectLang();
+  try {
+    translations = await fetchTranslations(lang);
+  } catch (e) {
+    // Se manca la lingua richiesta ripieghiamo sull'inglese; se manca anche quello
+    // restano i testi inglesi già presenti nell'HTML e t() restituisce la chiave.
+    if (lang !== DEFAULT_LANG) {
+      try { translations = await fetchTranslations(DEFAULT_LANG); } catch (e2) {}
+    }
+  }
+  document.documentElement.lang = lang;
+}
+
+// t('toast.point', { team: 'A' }) -> "🎾 Point Team A"
+function t(key, params = {}) {
+  const text = translations[key] ?? key;
+  return text.replace(/\{(\w+)\}/g, (match, name) => (name in params ? params[name] : match));
+}
+
+function applyStaticTranslations() {
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.dataset.i18n;
+    if (key in translations) el.textContent = translations[key];
+  });
+  document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+    const key = el.dataset.i18nAria;
+    if (key in translations) el.setAttribute('aria-label', translations[key]);
+  });
+}
+
 // --- ELEMENTI DOM ---
 const dom = {
-  btnMode: document.getElementById('btn-mode'),
-  btnSound: document.getElementById('btn-sound'),
+  btnMenu: document.getElementById('btn-menu'),
+  sideMenu: document.getElementById('side-menu'),
+  menuBackdrop: document.getElementById('menu-backdrop'),
+  historyList: document.getElementById('history-list'),
+  settingSound: document.getElementById('setting-sound'),
+  settingModes: document.querySelectorAll('input[name="setting-mode"]'),
   btnReset: document.getElementById('btn-reset'),
   btnConnect: document.getElementById('btn-connect'),
   btnUndo: document.getElementById('btn-undo'),
@@ -36,7 +92,6 @@ const dom = {
   gamesB: document.getElementById('games-b'),
   setsA: document.getElementById('sets-a'),
   setsB: document.getElementById('sets-b'),
-  setHistory: document.getElementById('set-history'),
   bandBanner: document.getElementById('band-banner'),
   statusDot: document.getElementById('status-dot'),
   toast: document.getElementById('toast'),
@@ -46,8 +101,34 @@ const dom = {
 };
 
 // --- EVENT LISTENERS ---
-dom.btnMode.addEventListener('click', toggleGoldenPoint);
-dom.btnSound.addEventListener('click', toggleSound);
+dom.btnMenu.addEventListener('click', openMenu);
+dom.menuBackdrop.addEventListener('click', closeMenu);
+document.querySelectorAll('[data-close-menu]').forEach((btn) => btn.addEventListener('click', closeMenu));
+document.querySelectorAll('[data-open-modal]').forEach((btn) =>
+  btn.addEventListener('click', () => {
+    closeMenu();
+    openModal(btn.dataset.openModal);
+  })
+);
+document.querySelectorAll('.modal').forEach((modal) => {
+  // Chiusura cliccando fuori dalla card o sulla X
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal || e.target.closest('[data-close-modal]')) closeModal(modal);
+  });
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  document.querySelectorAll('.modal.open').forEach(closeModal);
+  closeMenu();
+});
+dom.settingSound.addEventListener('change', () => {
+  if (dom.settingSound.checked !== soundOn) toggleSound();
+});
+dom.settingModes.forEach((radio) =>
+  radio.addEventListener('change', () => {
+    if ((radio.value === 'golden') !== state.goldenPoint) toggleGoldenPoint();
+  })
+);
 dom.btnReset.addEventListener('click', resetMatch);
 dom.btnConnect.addEventListener('click', enableBandControl);
 dom.btnUndo.addEventListener('click', undoPoint);
@@ -71,13 +152,13 @@ function undoPoint() {
   dom.btnUndo.disabled = historyStack.length === 0;
   render();
   playSound('undo');
-  showToast('↩ Ultimo punto annullato');
+  showToast(t('toast.undo'));
 }
 
 function toggleGoldenPoint() {
   state.goldenPoint = !state.goldenPoint;
   render();
-  showToast(state.goldenPoint ? '⭐ Punto de Oro' : '🎾 Vantaggi (AD)');
+  showToast(t(state.goldenPoint ? 'toast.golden' : 'toast.advantage'));
 }
 
 function scorePoint(team) {
@@ -96,7 +177,7 @@ function scorePoint(team) {
   render();
   const gameWon = state.gamesA + state.gamesB + state.setsA + state.setsB !== gamesBefore;
   playSound(gameWon ? (isA ? 'gameA' : 'gameB') : (isA ? 'pointA' : 'pointB'));
-  showToast(isA ? '🎾 Punto Team A' : '🎾 Punto Team B');
+  showToast(t('toast.point', { team: team }));
 }
 
 function handleStandardPoint(isA) {
@@ -156,7 +237,7 @@ function winGame(isA) {
     winSet(gamesA > gamesB);
   } else if (gamesA === 6 && gamesB === 6) {
     state.isTieBreak = true;
-    showToast('🔥 TIE-BREAK!');
+    showToast(t('toast.tieBreak'));
   }
 }
 
@@ -166,11 +247,11 @@ function winSet(isA) {
   else state.setsB++;
   state.gamesA = 0;
   state.gamesB = 0;
-  showToast(isA ? '🏆 SET TEAM A!' : '🏆 SET TEAM B!');
+  showToast(t('toast.set', { team: isA ? 'A' : 'B' }));
 }
 
 function resetMatch() {
-  if (!confirm('Azzerare tutta la partita?')) return;
+  if (!confirm(t('confirm.reset'))) return;
   saveSnapshot();
   state.pointsA = 0;
   state.pointsB = 0;
@@ -220,11 +301,10 @@ function getFormattedPoints() {
 function render() {
   const pts = getFormattedPoints();
 
-  dom.btnSound.innerText = soundOn ? '🔊' : '🔇';
-  dom.btnSound.setAttribute('aria-label', soundOn ? 'Suoni attivi' : 'Suoni disattivati');
-
-  dom.btnMode.innerText = state.goldenPoint ? 'Punto de Oro' : 'Vantaggi (AD)';
-  dom.btnMode.classList.toggle('gold', state.goldenPoint);
+  dom.settingSound.checked = soundOn;
+  dom.settingModes.forEach((radio) => {
+    radio.checked = (radio.value === 'golden') === state.goldenPoint;
+  });
 
   dom.pointsA.innerText = pts.a;
   dom.pointsB.innerText = pts.b;
@@ -237,16 +317,77 @@ function render() {
   dom.setsA.innerText = state.setsA;
   dom.setsB.innerText = state.setsB;
 
-  if (state.completedSets.length === 0) {
-    dom.setHistory.innerHTML = '<span>Set precedenti: -</span>';
-  } else {
-    dom.setHistory.innerHTML = state.completedSets
-      .map((s, i) => `<span class="set-chip">S${i + 1}: ${s}</span>`)
-      .join('');
-  }
-
+  renderHistory();
   updateBandMetadata(pts.a, pts.b);
   saveMatch();
+}
+
+// Storico: set conclusi + set in corso (se è iniziato)
+function renderHistory() {
+  const items = state.completedSets.map((score, i) => {
+    const [a, b] = score.split('-').map(Number);
+    return { label: t('history.set', { n: i + 1 }), a, b, current: false };
+  });
+  const inProgress = state.gamesA + state.gamesB + state.pointsA + state.pointsB > 0;
+  if (inProgress) {
+    items.push({ label: t('history.current', { n: items.length + 1 }), a: state.gamesA, b: state.gamesB, current: true });
+  }
+
+  dom.historyList.replaceChildren();
+  if (items.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'history-empty';
+    empty.textContent = t('history.empty');
+    dom.historyList.appendChild(empty);
+    return;
+  }
+
+  items.forEach((item) => {
+    const li = document.createElement('li');
+    li.className = 'history-item' + (item.current ? ' current' : '');
+
+    const label = document.createElement('span');
+    label.className = 'history-label';
+    label.textContent = item.label;
+
+    const score = document.createElement('span');
+    score.className = 'history-score';
+    const a = document.createElement('span');
+    const b = document.createElement('span');
+    a.className = 'a' + (!item.current && item.a < item.b ? ' lost' : '');
+    b.className = 'b' + (!item.current && item.b < item.a ? ' lost' : '');
+    a.textContent = item.a;
+    b.textContent = item.b;
+    score.append(a, ' - ', b);
+
+    li.append(label, score);
+    dom.historyList.appendChild(li);
+  });
+}
+
+// --- MENU LATERALE E MODALI ---
+function openMenu() {
+  document.body.classList.add('menu-open');
+  dom.btnMenu.setAttribute('aria-expanded', 'true');
+  dom.sideMenu.setAttribute('aria-hidden', 'false');
+}
+
+function closeMenu() {
+  document.body.classList.remove('menu-open');
+  dom.btnMenu.setAttribute('aria-expanded', 'false');
+  dom.sideMenu.setAttribute('aria-hidden', 'true');
+}
+
+function openModal(id) {
+  const modal = document.getElementById(id);
+  if (!modal) return;
+  modal.classList.add('open');
+  const closeBtn = modal.querySelector('[data-close-modal]');
+  if (closeBtn) closeBtn.focus();
+}
+
+function closeModal(modal) {
+  modal.classList.remove('open');
 }
 
 function showToast(msg) {
@@ -372,9 +513,9 @@ async function enableBandControl() {
       navigator.wakeLock.request('screen').catch(() => {});
     }
 
-    showToast('🎧 Controllo media attivo!');
+    showToast(t('toast.bandActive'));
   } catch (err) {
-    alert('Impossibile attivare la sessione media: ' + err.message);
+    alert(t('error.mediaSession', { error: err.message }));
   }
 }
 
@@ -447,6 +588,10 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// Avvio iniziale
-loadMatch();
-render();
+// Avvio iniziale: prima le traduzioni, poi stato e rendering
+(async () => {
+  await loadTranslations();
+  applyStaticTranslations();
+  loadMatch();
+  render();
+})();
